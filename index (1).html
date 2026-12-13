@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Samoobslužný RFID kiosek – Knihovna (TO-BE Prototyp)</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #184c78;
+      --primary-hover: #12395b;
+      --success: #15803d;
+      --danger: #b91c1c;
+      --warning: #b45309;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+    }
+    .app-shell {
+      width: 100%;
+      max-width: 960px;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 20px;
+    }
+    @media (max-width: 820px) {
+      .app-shell { grid-template-columns: 1fr; }
+    }
+    .kiosk-screen, .side-panel {
+      background: var(--card);
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+      padding: 24px;
+      border: 1px solid var(--border);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--bg);
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      color: var(--primary);
+    }
+    .badge {
+      background: #e0f2fe;
+      color: var(--primary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .step-indicator {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      font-size: 0.82rem;
+    }
+    .step {
+      flex: 1;
+      text-align: center;
+      padding: 6px;
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .step.active { background: var(--primary); color: #fff; }
+    .step.done { background: #dcfce7; color: var(--success); }
+
+    h2 { margin-top: 0; font-size: 1.2rem; }
+    p { line-height: 1.5; color: #334155; }
+
+    .btn {
+      display: inline-block;
+      padding: 12px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+      margin-right: 8px;
+      margin-top: 8px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #166534; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: #991b1b; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { background: var(--bg); }
+
+    .book-list {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin: 14px 0;
+    }
+    .book-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .book-item:last-child { border-bottom: none; }
+    .book-ok { background: #f0fdf4; }
+    .book-err { background: #fef2f2; }
+    .status-pill {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .pill-ok { background: #dcfce7; color: var(--success); }
+    .pill-err { background: #fee2e2; color: var(--danger); }
+
+    .alert-box {
+      padding: 14px;
+      border-radius: 8px;
+      margin: 14px 0;
+      border-left: 4px solid;
+    }
+    .alert-warn { background: #fffbeb; border-color: var(--warning); color: #78350f; }
+    .alert-err { background: #fef2f2; border-color: var(--danger); color: #7f1d1d; }
+    .alert-ok { background: #f0fdf4; border-color: var(--success); color: #14532d; }
+
+    .qr-mock {
+      width: 130px;
+      height: 130px;
+      border: 2px dashed var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--primary);
+      font-weight: 600;
+      border-radius: 8px;
+      margin: 12px 0;
+      background: #f8fafc;
+    }
+
+    .side-panel h3 {
+      margin-top: 0;
+      font-size: 1rem;
+      color: var(--primary);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .log-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: Consolas, monospace;
+      font-size: 0.78rem;
+      padding: 10px;
+      border-radius: 8px;
+      height: 230px;
+      overflow-y: auto;
+      line-height: 1.45;
+    }
+    .dropbox-status {
+      margin-top: 14px;
+      padding: 10px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+    .footer-note {
+      margin-top: 18px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-shell">
+  <div class="kiosk-screen">
+    <div class="header">
+      <h1>Samoobslužný RFID kiosek</h1>
+      <span class="badge">TO-BE Prototyp (Ú6)</span>
+    </div>
+
+    <div class="step-indicator" id="steps">
+      <div class="step active" id="st-1">1. Karta</div>
+      <div class="step" id="st-2">2. Stav účtu</div>
+      <div class="step" id="st-3">3. RFID knihy</div>
+      <div class="step" id="st-4">4. Potvrzení</div>
+    </div>
+
+    <div id="screen-content"></div>
+
+    <div class="footer-note">
+      Projekt OMO1 – Knihovní systém (Valenta, Zemánek) | Ověření procesu z Ú5
+    </div>
+  </div>
+
+  <div class="side-panel">
+    <h3>Simulace rozhraní (KIS & Box)</h3>
+    <div class="dropbox-status" id="box-widget">
+      <strong>Chytrý sběrný box:</strong> <span id="box-state" style="color:#15803d;">Uzamčen (prázdný)</span><br/>
+      <small id="box-items" style="color:#64748b;">Zajištěné knihy: 0 ks</small>
+    </div>
+
+    <p style="font-size:0.82rem; margin: 12px 0 6px;"><strong>Log Service Tasků (API / RFID):</strong></p>
+    <div class="log-box" id="api-log"></div>
+
+    <button class="btn btn-outline" style="width:100%; margin-top:12px;" onclick="resetApp()">Resetovat relaci kiosku</button>
+  </div>
+</div>
+
+<script>
+  const READERS = {
+    "CARD_OK": {
+      id: "R-101",
+      name: "Jan Novák",
+      email: "jan.novak@uhk.cz",
+      debt: 0,
+      debtReason: ""
+    },
+    "CARD_DEBT": {
+      id: "R-102",
+      name: "Petra Svobodová",
+      email: "petra.svobodova@uhk.cz",
+      debt: 30,
+      debtReason: "Pozdní vrácení výpůjčky (3 dny × 10 Kč)"
+    }
+  };
+
+  const BOOK_SETS = {
+    "ALL_OK": [
+      { id: "B-01", rfid: "RFID-9901", title: "Objektové modelování v praxi", author: "K. Dvořák", available: true, reason: "K zapůjčení", alarmActive: true },
+      { id: "B-02", rfid: "RFID-9902", title: "Procesní řízení a BPMN 2.0", author: "M. Řepa", available: true, reason: "K zapůjčení", alarmActive: true },
+      { id: "B-03", rfid: "RFID-9903", title: "Návrh softwarových systémů", author: "P. Horák", available: true, reason: "K zapůjčení", alarmActive: true }
+    ],
+    "WITH_REJECTED": [
+      { id: "B-01", rfid: "RFID-9901", title: "Objektové modelování v praxi", author: "K. Dvořák", available: true, reason: "K zapůjčení", alarmActive: true },
+      { id: "B-04", rfid: "RFID-9904", title: "Databázové systémy (Prezenční)", author: "J. Pokorný", available: false, reason: "Pouze prezenční studium", alarmActive: true }
+    ]
+  };
+
+  let currentReader = null;
+  let scannedBooks = [];
+  let boxItems = [];
+  let selectedSetKey = "ALL_OK";
+
+  function logEvent(msg) {
+    const box = document.getElementById("api-log");
+    const time = new Date().toLocaleTimeString("cs-CZ");
+    box.innerHTML += `[${time}] ${msg}<br/>`;
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function setStep(stepNum) {
+    for (let i = 1; i <= 4; i++) {
+      const el = document.getElementById(`st-${i}`);
+      el.className = "step";
+      if (i < stepNum) el.classList.add("done");
+      if (i === stepNum) el.classList.add("active");
+    }
+  }
+
+  function updateBoxWidget(unlocked = false) {
+    const stateEl = document.getElementById("box-state");
+    const itemsEl = document.getElementById("box-items");
+    if (unlocked) {
+      stateEl.textContent = "ODEMČEN – vložte knihu";
+      stateEl.style.color = "#b45309";
+    } else {
+      stateEl.textContent = boxItems.length > 0 ? "Uzamčen (kniha zajištěna)" : "Uzamčen (prázdný)";
+      stateEl.style.color = "#15803d";
+    }
+    itemsEl.textContent = `Zajištěné knihy: ${boxItems.length} ks` + (boxItems.length ? ` (${boxItems.map(b => b.rfid).join(", ")})` : "");
+  }
+
+  function resetApp() {
+    currentReader = null;
+    scannedBooks = [];
+    boxItems = [];
+    selectedSetKey = "ALL_OK";
+    document.getElementById("api-log").innerHTML = "";
+    updateBoxWidget(false);
+    renderStartScreen();
+  }
+
+  function renderStartScreen() {
+    setStep(1);
+    logEvent("Kiosek připraven (Čekání na identifikátor čtenáře - FR-01).");
+    document.getElementById("screen-content").innerHTML = `
+      <h2>Vítejte u samoobslužného kiosku</h2>
+      <p>Pro zahájení výpůjčky přiložte svou čtenářskou kartu / ISIC ke čtečce a položte knihy na RFID podložku.</p>
+
+      <div class="alert-box alert-warn">
+        <strong>Výběr testovacího scénáře (simulace vstupu):</strong><br/>
+        Zvolte, jakou sadu knih má čtenář u sebe, a poté naskenujte jednu z testovacích karet:
+        <div style="margin-top:8px;">
+          <label><input type="radio" name="bset" value="ALL_OK" checked onchange="selectedSetKey=this.value"> Sada A: 3 dostupné knihy (Happy Path)</label><br/>
+          <label><input type="radio" name="bset" value="WITH_REJECTED" onchange="selectedSetKey=this.value"> Sada B: 1 dostupná + 1 prezenční kniha (Výjimka – sběrný box)</label>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" onclick="scanCard('CARD_OK')">Přiložit kartu: Jan Novák (Bez dluhu)</button>
+      <button class="btn btn-outline" onclick="scanCard('CARD_DEBT')">Přiložit kartu: Petra Svobodová (Dluh 30 Kč)</button>
+    `;
+  }
+
+  function scanCard(cardId) {
+    setStep(2);
+    currentReader = { ...READERS[cardId] };
+    logEvent(`StartEvent: Načtena karta ${cardId} (${currentReader.name}).`);
+    logEvent(`GET /api/v1/readers/${currentReader.id}/status -> dluh: ${currentReader.debt} Kč`);
+
+    if (currentReader.debt === 0) {
+      logEvent("Brána 'Je účet bez dluhu?' -> ANO.");
+      renderScanBooks();
+    } else {
+      logEvent("Brána 'Je účet bez dluhu?' -> NE. Spouštím UC-01 (Platební brána).");
+      renderPaymentScreen();
+    }
+  }
+
+  function renderPaymentScreen() {
+    document.getElementById("screen-content").innerHTML = `
+      <h2>Neuhrazený poplatek na účtu</h2>
+      <p>Čtenář: <strong>${currentReader.name}</strong></p>
+      <div class="alert-box alert-err">
+        <strong>Výpůjčka je dočasně pozastavena z důvodu dluhu:</strong><br/>
+        Důvod: ${currentReader.debtReason}<br/>
+        Částka k úhradě: <strong>${currentReader.debt} Kč</strong>
+      </div>
+      <p>Pro pokračování ve výpůjčce uhraďte prosím poplatek přímo zde přes platební bránu:</p>
+      <div class="qr-mock">QR PLATBA<br/>${currentReader.debt} Kč<br/>(KIS-PAY)</div>
+      <button class="btn btn-success" onclick="processPayment(true)">Zaplatit ${currentReader.debt} Kč (Úspěšná platba)</button>
+      <button class="btn btn-danger" onclick="processPayment(false)">Zrušit / Platba neúspěšná</button>
+    `;
+  }
+
+  function processPayment(success) {
+    if (success) {
+      logEvent(`POST /api/v1/payments/settle -> PAID (${currentReader.debt} Kč).`);
+      currentReader.debt = 0;
+      logEvent("Brána 'Platba úspěšná?' -> ANO. Účet odblokován.");
+      renderScanBooks();
+    } else {
+      logEvent("Brána 'Platba úspěšná?' -> NE. Výpůjčka zrušena (neuhrazen dluh).");
+      document.getElementById("screen-content").innerHTML = `
+        <div class="alert-box alert-err">
+          <h2>Výpůjčka zrušena (neuhrazen dluh)</h2>
+          <p>Platba nebyla dokončena. Relace čtenáře ${currentReader.name} byla ukončena.</p>
+        </div>
+        <button class="btn btn-primary" onclick="resetApp()">Zpět na úvodní obrazovku</button>
+      `;
+    }
+  }
+
+  function renderScanBooks() {
+    setStep(3);
+    scannedBooks = JSON.parse(JSON.stringify(BOOK_SETS[selectedSetKey]));
+    logEvent(`RFID SDK: Hromadně načteno ${scannedBooks.length} tagů (do 0,4 s - NFR-01).`);
+    logEvent("POST /api/v1/books/batch-check -> ověření dostupnosti v KIS.");
+
+    const hasRejected = scannedBooks.some(b => !b.available);
+    if (hasRejected) {
+      logEvent("Brána 'Jsou knihy k zapůjčení?' -> NE (nalezen prezenční exemplář).");
+      updateBoxWidget(true);
+    } else {
+      logEvent("Brána 'Jsou knihy k zapůjčení?' -> ANO.");
+    }
+
+    renderBookListUI();
+  }
+
+  function renderBookListUI() {
+    const rejectedBook = scannedBooks.find(b => !b.available);
+    let listHtml = `<div class="book-list">`;
+    scannedBooks.forEach(b => {
+      listHtml += `
+        <div class="book-item ${b.available ? 'book-ok' : 'book-err'}">
+          <div>
+            <strong>${b.title}</strong> (${b.author})<br/>
+            <small style="color:#64748b;">RFID: ${b.rfid}</small>
+          </div>
+          <span class="status-pill ${b.available ? 'pill-ok' : 'pill-err'}">${b.reason}</span>
+        </div>
+      `;
+    });
+    listHtml += `</div>`;
+
+    let actionHtml = "";
+    if (rejectedBook) {
+      actionHtml = `
+        <div class="alert-box alert-warn">
+          <strong>Výzva k odložení odmítnuté knihy (UC-03):</strong><br/>
+          Knihu <em>„${rejectedBook.title}“</em> nelze vypůjčit domů. Klapka chytrého sběrného boxu vedle kiosku byla odemčena – vložte prosím knihu do boxu.
+        </div>
+        <button class="btn btn-danger" onclick="putBookInDropBox('${rejectedBook.id}')">Vložit odmítnutou knihu do sběrného boxu</button>
+      `;
+    } else {
+      actionHtml = `
+        <p>Všechny knihy jsou připraveny k absenční výpůjčce.</p>
+        <button class="btn btn-success" onclick="finalizeLoan()">Potvrdit a zaevidovat výpůjčku (${scannedBooks.length} ks)</button>
+      `;
+    }
+
+    document.getElementById("screen-content").innerHTML = `
+      <h2>Načtené knihy na RFID podložce</h2>
+      <p>Čtenář: <strong>${currentReader.name}</strong> (Účet bez dluhu)</p>
+      ${listHtml}
+      ${actionHtml}
+    `;
+  }
+
+  function putBookInDropBox(bookId) {
+    const idx = scannedBooks.findIndex(b => b.id === bookId);
+    if (idx !== -1) {
+      const book = scannedBooks[idx];
+      boxItems.push(book);
+      scannedBooks.splice(idx, 1);
+      logEvent(`Sběrný box: Načteno ${book.rfid}, klapka uzamčena.`);
+      logEvent(`POST /api/v1/dropbox/register -> stav knihy: V_BOXU.`);
+      updateBoxWidget(false);
+      renderBookListUI();
+    }
+  }
+
+  function finalizeLoan() {
+    setStep(4);
+    logEvent(`POST /api/v1/loans/batch-create -> zaevidováno ${scannedBooks.length} výpůjček.`);
+    scannedBooks.forEach(b => b.alarmActive = false);
+    logEvent("RFID SDK: Deaktivován bezpečnostní EAS alarm u všech vypůjčených knih.");
+    logEvent("Brána 'Vytisknout potvrzení?' -> čekání na volbu čtenáře.");
+
+    document.getElementById("screen-content").innerHTML = `
+      <div class="alert-box alert-ok">
+        <h2>Výpůjčka byla zaevidována!</h2>
+        <p>Bezpečnostní RFID čipy u <strong>${scannedBooks.length} knih</strong> byly deaktivovány. Termín vrácení: <strong>13. 1. 2027</strong>.</p>
+      </div>
+      <p><strong>Přejete si vytisknout papírové potvrzení?</strong> (Výchozí je ekologické e-potvrzení na e-mail)</p>
+      <button class="btn btn-primary" onclick="finishReceipt(false)">Ne – odeslat e-potvrzení na ${currentReader.email}</button>
+      <button class="btn btn-outline" onclick="finishReceipt(true)">Ano – vytisknout fyzické potvrzení</button>
+    `;
+  }
+
+  function finishReceipt(printPaper) {
+    if (printPaper) {
+      logEvent("Brána 'Vytisknout potvrzení?' -> ANO. Tisk stvrzenky z kiosku.");
+    } else {
+      logEvent(`Brána 'Vytisknout potvrzení?' -> NE. Odesláno e-potvrzení na ${currentReader.email}.`);
+    }
+    logEvent("EndEvent: Výpůjčka úspěšně dokončena.");
+
+    const summary = printPaper
+      ? "Papírové potvrzení bylo vytištěno na termotiskárně kiosku."
+      : `Elektronické potvrzení (PDF) bylo odesláno na adresu <strong>${currentReader.email}</strong>.`;
+
+    document.getElementById("screen-content").innerHTML = `
+      <div class="alert-box alert-ok">
+        <h2>Výpůjčka úspěšně dokončena</h2>
+        <p>${summary}</p>
+        <p>Děkujeme za využití samoobslužného kiosku. Můžete si odebrat své knihy.</p>
+      </div>
+      <button class="btn btn-primary" onclick="resetApp()">Dokončit a odhlásit (Nový čtenář)</button>
+    `;
+  }
+
+  renderStartScreen();
+</script>
+
+</body>
+</html>
